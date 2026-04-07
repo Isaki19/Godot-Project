@@ -1,0 +1,68 @@
+extends CharacterBody3D
+
+@export var speed = 5
+@export var dash_duration = 0.5
+@export var dash_speed = 10
+var is_dashing = false
+var dash_timer = 0.0
+var dash_direction = Vector3.ZERO
+	
+#Esconde tu mouse
+func _ready():
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+#Movimiento de la cámara
+func _unhandled_input(event):
+	if event is InputEventMouseMotion:
+		rotation_degrees.y -= event.relative.x * 0.5
+		%Camera3D.rotation_degrees.x -= event.relative.y * 0.5
+		%Camera3D.rotation_degrees.x = clamp(
+			%Camera3D.rotation_degrees.x, -80, 80
+		) 
+	elif event.is_action_pressed("ui_cancel"):
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		
+func _physics_process(delta):
+
+	var input_direction_2D = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	#vector3 te da la dirección basandose en los inputs de arriba 
+	var input_direction_3D = Vector3(
+		input_direction_2D.x, 0, input_direction_2D.y
+	)
+	var direction = transform.basis * input_direction_3D
+	#velocidad usando la variable speed, desde la propia variable la podemos cambiar si no nos gusta
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+	
+	#gravedad
+	velocity.y -= 20 * delta
+	if Input.is_action_pressed("jump") and is_on_floor():
+		#altura de salto
+		velocity.y = 9
+	elif Input.is_action_just_released("jump") and velocity.y > 0.0:
+		#si quieres prueba esto y me dices que tal, cuando sueltas el botón de jump a medio salto, se cancela el salto
+		velocity.y = 0.0
+   # #Activar dash usando un cronómetro para la duración del dash
+	if Input.is_action_just_pressed("dash") and not is_dashing:
+		is_dashing = true
+		#se puede cambiar la duración
+		dash_timer = dash_duration
+		#para que el dash se haga en base a donde estamos viendo y los inputs recibidos de vector3
+		dash_direction = direction if direction != Vector3.ZERO else -transform.basis.z
+
+	#Lógica de dash
+	if is_dashing:
+		dash_timer -= delta
+		#delta lo hace dependiente de los fotogramas y no de tiempo
+		velocity.x = dash_direction.x * dash_speed
+		velocity.z = dash_direction.z * dash_speed
+		
+		#si el timer de dash es menor a 0, entonces no está en el dash
+		if dash_timer <= 0.0:
+			is_dashing = false
+	else:
+#la dirección es normal
+		velocity.x = direction.x * speed
+		velocity.z = direction.z * speed
+	
+	move_and_slide()
